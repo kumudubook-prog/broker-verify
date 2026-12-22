@@ -1,0 +1,16 @@
+[general]
+titleIconUrl = "https://www.streamlit.io/images/brand/streamlit_mark_color_darkblue.png"
+
+[client]
+showErrorDetails = true
+toolbarMode = "minimal"
+
+[logger]
+level = "info"
+
+[theme]
+primaryColor = "#1f77b4"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f0f2f6"
+textColor = "#262730"
+font = "sans serif"

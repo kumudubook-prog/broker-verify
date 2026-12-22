@@ -1,0 +1,38 @@
+llm:
+  # Free LLM proxy (freellm / similar) - OpenAI-compatible endpoint
+  # Base URL: http://localhost:3001/v1
+  # API Key: freellmapi-fd02ca24ea87fea37ba9a9145d9a981b1c9423df172fd410
+  # Model: use "auto" or specify a vision-capable model
+  base_url: http://localhost:3001/v1
+  model: auto
+  temperature: 0
+  max_retries: 2
+  api_key: freellmapi-fd02ca24ea87fea37ba9a9145d9a981b1c9423df172fd410
+ocr:
+  engine: rapidocr
+  languages: [en, arabic]
+  mode: auto
+matching:
+  name_threshold: 92
+  address_threshold: 85
+case:
+  as_of_date: today
+odoo_fields:
+  Agency Name: full_name
+  Address: address
+  VAT: vat
+  Trade License No: trade_license_no
+  Trade License Expiry: trade_license_expiry
+  BRN: brn_no
+  BRN Expiry: brn_expiry
+  RERA No: rera_no
+  RERA Expiry: rera_expiry
+  Authorized Person: authorized_person
+  Position: position
+  Bank Name: bank_name
+  Bank Account Name: bank_account_name
+  Bank Account No: bank_account_no
+  IBAN: iban
+  Bank Branch: bank_branch
+  SWIFT: swift
+  Emirate: emirate

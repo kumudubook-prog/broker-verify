@@ -1,0 +1,361 @@
+version: 1
+
+# Field extraction routing: specifies which document types should be used to extract/verify each field
+# This prevents cross-contamination (e.g., bank details from wrong doc, emails bleeding into address)
+field_routing:
+  # Company identity fields
+  full_name:
+    extract_from: ["trade_license", "agency_registration_form"]
+    verify_against: ["trade_license", "passport", "emirates_id"]
+  address:
+    extract_from: ["trade_license", "tenancy_contract", "utility_bill"]
+    verify_against: ["trade_license", "tenancy_contract", "utility_bill", "bank_statement"]
+  vat:
+    extract_from: ["vat_certificate", "trade_license"]
+    verify_against: ["vat_certificate", "trade_license"]
+
+  # License & registration
+  trade_license_no:
+    extract_from: ["trade_license", "agency_registration_form"]
+    verify_against: ["trade_license", "agency_registration_form", "rera_card", "vat_certificate"]
+  trade_license_expiry:
+    extract_from: ["trade_license"]
+    verify_against: ["trade_license"]
+  brn_no:
+    extract_from: ["rera_card"]
+    verify_against: ["rera_card"]
+  brn_expiry:
+    extract_from: ["rera_card"]
+    verify_against: ["rera_card"]
+  rera_no:
+    extract_from: ["rera_card", "agency_registration_form"]
+    verify_against: ["rera_card", "agency_registration_form"]
+  rera_expiry:
+    extract_from: ["rera_card"]
+    verify_against: ["rera_card"]
+
+  # Authorized signatory
+  authorized_person:
+    extract_from: ["trade_license", "agency_registration_form", "passport", "emirates_id"]
+    verify_against: ["trade_license", "agency_registration_form", "passport", "emirates_id", "poa"]
+  position:
+    extract_from: ["trade_license", "agency_registration_form"]
+    verify_against: ["agency_registration_form"]
+
+  # Bank details - critical: ONLY from bank documents
+  bank_name:
+    extract_from: ["bank_letter", "bank_statement"]
+    verify_against: ["bank_letter", "bank_statement"]
+  bank_account_name:
+    extract_from: ["bank_letter", "bank_statement"]
+    verify_against: ["bank_letter", "bank_statement"]
+  bank_account_no:
+    extract_from: ["bank_letter", "bank_statement"]
+    verify_against: ["bank_letter", "bank_statement"]
+  iban:
+    extract_from: ["bank_letter", "bank_statement"]
+    verify_against: ["bank_letter", "bank_statement"]
+  bank_branch:
+    extract_from: ["bank_letter", "bank_statement"]
+    verify_against: ["bank_letter", "bank_statement"]
+  swift:
+    extract_from: ["bank_letter", "bank_statement"]
+    verify_against: ["bank_letter", "bank_statement"]
+
+  # Emirate
+  emirate:
+    extract_from: ["emirates_id", "trade_license", "address"]
+    verify_against: ["emirates_id", "trade_license"]
+
+rules:
+  # Company Identity Verification
+  - id: V001
+    name: "Full Name Match"
+    description: "Verify agency full name matches between Odoo record and supporting documents"
+    type: fuzzy_match
+    field: full_name
+    threshold: 92
+    severity: critical
+    required_docs: ["trade_license", "passport", "emirates_id"]
+    message_pass: "Full name matches across documents"
+    message_fail: "Full name mismatch - verify identity documents"
+
+  - id: V002
+    name: "Trade License Number Match"
+    description: "Verify trade license number consistency"
+    type: exact_match
+    field: trade_license_no
+    severity: critical
+    required_docs: ["trade_license"]
+    message_pass: "Trade license number matches"
+    message_fail: "Trade license number mismatch - possible different entity"
+
+  - id: V003
+    name: "VAT Number Match"
+    description: "Verify VAT number consistency"
+    type: exact_match
+    field: vat
+    severity: high
+    required_docs: ["trade_license", "vat_certificate"]
+    message_pass: "VAT number matches"
+    message_fail: "VAT number mismatch"
+
+  # Document Expiry Verification
+  - id: V010
+    name: "Trade License Expiry"
+    description: "Trade license must not be expired"
+    type: date_validity
+    field: trade_license_expiry
+    severity: critical
+    allow_grace_days: 30
+    message_pass: "Trade license is valid"
+    message_fail: "Trade license expired or expiring soon"
+
+  - id: V011
+    name: "BRN Expiry"
+    description: "Broker card (BRN) must not be expired"
+    type: date_validity
+    field: brn_expiry
+    severity: critical
+    allow_grace_days: 30
+    message_pass: "BRN is valid"
+    message_fail: "BRN expired or expiring soon"
+
+  - id: V012
+    name: "RERA Expiry"
+    description: "RERA registration must not be expired"
+    type: date_validity
+    field: rera_expiry
+    severity: critical
+    allow_grace_days: 30
+    message_pass: "RERA registration is valid"
+    message_fail: "RERA registration expired or expiring soon"
+
+  # Address Verification
+  - id: V020
+    name: "Address Match"
+    description: "Verify address consistency across documents"
+    type: fuzzy_match
+    field: address
+    threshold: 85
+    severity: high
+    required_docs: ["trade_license", "tenancy_contract", "utility_bill", "bank_statement"]
+    message_pass: "Address matches across documents"
+    message_fail: "Address mismatch - verify tenancy contract and utility bills"
+
+  # Bank Details Verification
+  - id: V030
+    name: "IBAN Match"
+    description: "Verify IBAN consistency"
+    type: exact_match
+    field: iban
+    severity: critical
+    required_docs: ["bank_letter", "bank_statement"]
+    message_pass: "IBAN matches bank documents"
+    message_fail: "IBAN mismatch - verify bank letter"
+
+  - id: V031
+    name: "Bank Account Name Match"
+    description: "Verify bank account name matches agency name"
+    type: fuzzy_match
+    field: bank_account_name
+    threshold: 90
+    severity: high
+    required_docs: ["bank_letter", "bank_statement"]
+    compare_with: full_name
+    message_pass: "Bank account name matches agency name"
+    message_fail: "Bank account name differs from agency name"
+
+  - id: V032
+    name: "Bank Name Match"
+    description: "Verify bank name consistency"
+    type: exact_match
+    field: bank_name
+    severity: medium
+    required_docs: ["bank_letter", "bank_statement"]
+    message_pass: "Bank name matches"
+    message_fail: "Bank name mismatch"
+
+  # Authorized Signatory Verification
+  - id: V040
+    name: "Authorized Person Match"
+    description: "Verify authorized person matches across documents"
+    type: fuzzy_match
+    field: authorized_person
+    threshold: 90
+    severity: high
+    required_docs: ["passport", "emirates_id", "poa"]
+    message_pass: "Authorized person matches"
+    message_fail: "Authorized person mismatch - verify POA and ID documents"
+
+  - id: V041
+    name: "Position Match"
+    description: "Verify authorized position (OWNER/MANAGER/PARTNER)"
+    type: enum_match
+    field: position
+    allowed_values: ["OWNER", "MANAGER", "PARTNER", "DIRECTOR", "AUTHORIZED_SIGNATORY"]
+    severity: medium
+    message_pass: "Position is valid"
+    message_fail: "Position not recognized - must be OWNER/MANAGER/PARTNER/DIRECTOR/AUTHORIZED_SIGNATORY"
+
+  - id: V042
+    name: "Emirate Match"
+    description: "Verify the emirate against the Emirates ID issuing place"
+    type: fuzzy_match
+    field: emirate
+    threshold: 90
+    severity: medium
+    source_docs: ["emirates_id"]
+    message_pass: "Emirate matches the Emirates ID"
+    message_fail: "Emirate mismatch - check Emirates ID issuing place"
+
+  # Required Document Check
+  - id: V100
+    name: "Required Documents Present"
+    description: "Check all required document types are uploaded"
+    type: required_docs
+    severity: critical
+    required_doc_types:
+      - trade_license
+      - passport
+      - emirates_id
+      - tenancy_contract
+      - bank_letter
+      - vat_certificate
+    message_pass: "All required documents present"
+    message_fail: "Missing required documents"
+
+  - id: V101
+    name: "Signatory POA Present"
+    description: "Power of Attorney required if signatory is not owner"
+    type: conditional_required
+    field: position
+    condition:
+      not_equals: "OWNER"
+    required_doc_types:
+      - poa
+    severity: high
+    message_pass: "POA present for non-owner signatory"
+    message_fail: "POA required for non-owner authorized signatory"
+
+  # BRN Number Verification
+  - id: V080
+    name: "BRN Number Match"
+    description: "Verify BRN number consistency (tolerates OCR digit confusion: 5↔6, 8↔0, 1↔7)"
+    type: fuzzy_digit_match
+    field: brn_no
+    severity: high
+    required_docs: ["rera_card"]
+    message_pass: "BRN number matches (OCR tolerance applied)"
+    message_fail: "BRN number mismatch - OCR digit confusion or genuine discrepancy"
+
+  # New flagging rules for broker agency verification
+  - id: V071
+    name: "Sole Establishment Flag"
+    description: "If Trade License states Sole Establishment, flag absence of MOU; LLC companies should have MOU"
+    type: flag
+    field: trade_license_no
+    severity: medium
+    message_pass: "Sole Establishment status verified"
+    message_fail: "Sole Establishment flagged - verify MOU requirements"
+
+  - id: V072
+    name: "Arabic Address Verification"
+    description: "Company address in Trade License (Arabic) verified against address in Odoo, VAT certificate and ARF"
+    type: fuzzy_match
+    field: address
+    threshold: 85
+    severity: high
+    source_docs: ["trade_license", "vat_certificate", "agency_registration_form"]
+    message_pass: "Address matches across documents"
+    message_fail: "Address mismatch - verify tenancy contract and utility bills"
+
+  - id: V073
+    name: "Trade License Number Cross-Doc Match"
+    description: "Trade license number must match across Odoo, ARF, RERA Card and VAT certificate"
+    type: exact_match
+    field: trade_license_no
+    severity: critical
+    source_docs: ["agency_registration_form", "rera_card", "vat_certificate"]
+    message_pass: "Trade license number matches across documents"
+    message_fail: "Trade license number mismatch across documents"
+
+  - id: V074
+    name: "VAT Declaration Letter Flag"
+    description: "If company provided VAT declaration letter instead of VAT certificate, flag the discrepancy"
+    type: flag
+    field: vat
+    severity: high
+    message_pass: "VAT certificate present, no declaration letter needed"
+    message_fail: "VAT declaration letter present instead of VAT certificate - verify which document is valid"
+
+  - id: V075
+    name: "MOU/BRN/Trade License Presence"
+    description: "If company is Sole Establishment, absence of MOU should be flagged; BRN should contain Trade License number"
+    type: conditional_required
+    field: position
+    severity: medium
+    condition:
+      not_equals: "OWNER"
+    required_doc_types: ["moa_mou"]
+    message_pass: "MOU present for non-owner signatory"
+    message_fail: "MOU required - Sole Establishments exempt but BRN must contain Trade License number"
+
+  - id: V076
+    name: "Signatory Name Match Across Documents"
+    description: "Authorized signatory name must match across Trade License, Odoo and ARF; different name requires POA"
+    type: fuzzy_match
+    field: authorized_person
+    threshold: 90
+    severity: high
+    source_docs: ["trade_license", "agency_registration_form"]
+    message_pass: "Signatory name matches across documents"
+    message_fail: "Signatory name mismatch - verify POA if different person"
+
+  - id: V077
+    name: "Signatory Signature vs ID Similarity"
+    description: "Signatory signature must match Passport or Emirates ID provided (75-95% similarity acceptable)"
+    type: signature_match
+    field: authorized_person
+    severity: medium
+    message_pass: "Signature matches provided ID documents"
+    message_fail: "Signature mismatch - verify signatory signature against passport/Emirates ID"
+
+  - id: V078
+    name: "RERA Card vs BRN Expiry Mismatch"
+    description: "If RERA Card and BRN have different expiry dates, flag the mismatch"
+    type: date_mismatch
+    field: brn_expiry
+    severity: high
+    message_pass: "RERA and BRN expiry dates are consistent"
+    message_fail: "RERA Card and BRN have different expiry dates"
+
+  - id: V079
+    name: "VAT Certificate Number Match"
+    description: "VAT certificate number must match in Odoo and ARF"
+    type: exact_match
+    field: vat
+    severity: high
+    source_docs: ["agency_registration_form"]
+    message_pass: "VAT certificate number matches across documents"
+    message_fail: "VAT certificate number mismatch between Odoo and ARF"
+
+  - id: V081
+    name: "Company Stamp+Signature on ARF"
+    description: "Company stamp must be provided with the signature on the ARF"
+    type: flag
+    field: authorized_person
+    severity: medium
+    message_pass: "Company stamp and signature present on ARF"
+    message_fail: "Company stamp not provided with signature on ARF - request complete documentation"
+
+  # RERA Number Verification
+  - id: V090
+    name: "RERA Number Match"
+    description: "Verify RERA number consistency"
+    type: exact_match
+    field: rera_no
+    severity: high
+    required_docs: ["rera_card"]
+    message_pass: "RERA number matches"
+    message_fail: "RERA number mismatch"

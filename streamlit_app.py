@@ -13,5 +13,5 @@ sys.path.insert(0, str(Path(__file__).parent / "src"))
 # Import and run the main Streamlit UI
 from bv.ui import main
 
-if __name__ == "__main__":
-    main()
+# Run at module level (Streamlit executes top-to-bottom, not via if __name__)
+main()

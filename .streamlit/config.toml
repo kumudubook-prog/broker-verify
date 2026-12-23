@@ -1,6 +1,3 @@
-[general]
-titleIconUrl = "https://www.streamlit.io/images/brand/streamlit_mark_color_darkblue.png"
-
 [client]
 showErrorDetails = true
 toolbarMode = "minimal"

@@ -1,24 +1,34 @@
-"""Streamlit app entry point for Streamlit Cloud deployment.
+"""Entry point for Streamlit Cloud.
 
-Streamlit Cloud looks for streamlit_app.py at the root to run the app.
-This file simply imports and runs the UI main function.
+Streamlit Cloud runs the app file with `streamlit run`, which needs an `st.App`
+instance to serve as an ASGI wrapper. This file creates one that mounts the
+FastAPI web UI (from `bv.web.server`) at the root URL.
+
+The FastAPI app handles all requests to `/` and `/api/...`. Streamlit's internal
+routes (like `/_stcore/...`) remain separate.
+
+Keep the "Main file path" in Streamlit Cloud app settings set to `streamlit_app.py`.
 """
 
 import sys
 from pathlib import Path
 
-# Add src to path so imports work
+# Streamlit Cloud installs from requirements.txt, so src/ needs to be on the path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-try:
-    # Import and run the main Streamlit UI
-    from bv.ui import main
+import streamlit as st
+from starlette.routing import Route
 
-    # Run at module level (Streamlit executes top-to-bottom, not via if __name__)
-    main()
-except Exception as e:
-    import streamlit as st
-    st.error(f"Failed to load app: {e}")
-    import traceback
-    st.write(traceback.format_exc())
+from bv.web.server import app as web_app
 
+_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
+
+# Mount only `/` and `/api/...` on st.App so Streamlit's internal health/core
+# endpoints (`/_stcore/health`, etc.) are preserved for Streamlit Cloud.
+app = st.App(
+    __file__,
+    routes=[
+        Route("/", endpoint=web_app, methods=["GET", "HEAD"]),
+        Route("/api/{path:path}", endpoint=web_app, methods=_METHODS),
+    ],
+)
